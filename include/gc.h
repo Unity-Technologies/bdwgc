@@ -694,6 +694,11 @@ GC_API size_t GC_CALL GC_get_free_bytes(void);
 /* getter (see GC_get_heap_size comment regarding thread-safety).       */
 GC_API size_t GC_CALL GC_get_unmapped_bytes(void);
 
+/* The part of GC_get_unmapped_bytes() that the OS still counts as    */
+/* committed (not resident), i.e. unmapped via madvise. 0 where the   */
+/* unmap mechanism also uncommits the range.                          */
+GC_API size_t GC_CALL GC_get_unmapped_bytes_still_committed(void);
+
 /* Return the number of bytes allocated since the last collection.      */
 /* This is an unsynchronized getter (see GC_get_heap_size comment       */
 /* regarding thread-safety).                                            */
