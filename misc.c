@@ -494,9 +494,7 @@ GC_API size_t GC_CALL GC_get_unmapped_bytes(void)
 
 GC_API size_t GC_CALL GC_get_unmapped_bytes_still_committed(void)
 {
-#   if defined(USE_MUNMAP) && defined(LINUX) && !defined(CYGWIN32) \
-       && !defined(USE_WINALLOC) && !defined(SN_TARGET_PS3)
-        /* Mirrors the madvise(MADV_DONTNEED) branch of GC_unmap in os_dep.c. */
+#   ifdef GC_UNMAP_KEEPS_COMMIT
         return (size_t)GC_unmapped_bytes;
 #   else
         return 0;

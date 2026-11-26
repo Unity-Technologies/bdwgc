@@ -74,3 +74,68 @@ void GC_foreach_heap_section(void* user_data, GC_heap_section_proc callback)
 		}
 	}
 }
+
+void GC_foreach_unmapped_committed_range(void* user_data, GC_unmapped_range_proc callback)
+{
+	GC_ASSERT(I_HOLD_LOCK());
+
+	if (callback == NULL)
+		return;
+
+#if defined(USE_MUNMAP) && defined(GC_UNMAP_KEEPS_COMMIT)
+	ptr_t pendingStart = NULL;
+	ptr_t pendingEnd = NULL;
+
+	for (unsigned i = 0; i < GC_n_heap_sects; i++)
+	{
+		ptr_t sectionStart = GC_heap_sects[i].hs_start;
+		ptr_t sectionEnd = sectionStart + GC_heap_sects[i].hs_bytes;
+
+		while (i + 1 < GC_n_heap_sects && GC_heap_sects[i + 1].hs_start == sectionEnd)
+		{
+			++i;
+			sectionEnd = GC_heap_sects[i].hs_start + GC_heap_sects[i].hs_bytes;
+		}
+
+		ptr_t blockStart = sectionStart;
+		while (blockStart < sectionEnd)
+		{
+			hdr* hhdr = HDR(blockStart);
+
+			if (IS_FORWARDING_ADDR_OR_NIL(hhdr))
+			{
+				blockStart = blockStart + HBLKSIZE;
+			}
+			else if (HBLK_IS_FREE(hhdr))
+			{
+				ptr_t blockEnd = blockStart + hhdr->hb_sz;
+				ptr_t rangeStart, rangeEnd;
+
+				if ((hhdr->hb_flags & WAS_UNMAPPED) != 0 && GC_get_unmapped_range(blockStart, hhdr->hb_sz, &rangeStart, &rangeEnd))
+				{
+					if (pendingEnd == rangeStart)
+					{
+						pendingEnd = rangeEnd;
+					}
+					else
+					{
+						if (pendingStart != NULL)
+							callback(user_data, pendingStart, pendingEnd);
+						pendingStart = rangeStart;
+						pendingEnd = rangeEnd;
+					}
+				}
+
+				blockStart = blockEnd;
+			}
+			else
+			{
+				blockStart = blockStart + HBLKSIZE * OBJ_SZ_TO_BLOCKS(hhdr->hb_sz);
+			}
+		}
+	}
+
+	if (pendingStart != NULL)
+		callback(user_data, pendingStart, pendingEnd);
+#endif
+}

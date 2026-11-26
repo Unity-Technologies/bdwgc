@@ -2060,6 +2060,13 @@ typedef enum
 typedef void (*GC_heap_section_proc)(void* user_data, GC_PTR start, GC_PTR end, GC_heap_section_type type);
 GC_API void GC_foreach_heap_section(void* user_data, GC_heap_section_proc callback);
 
+/* Reports the address ranges the collector has unmapped but the OS still counts as   */
+/* committed (see GC_get_unmapped_bytes_still_committed). Ranges are page aligned and */
+/* merged when contiguous. Reports nothing where unmapping also uncommits.           */
+/* NOT thread safe, call with the GC lock held.                                     */
+typedef void (*GC_unmapped_range_proc)(void* user_data, GC_PTR start, GC_PTR end);
+GC_API void GC_foreach_unmapped_committed_range(void* user_data, GC_unmapped_range_proc callback);
+
 #ifdef __cplusplus
   } /* extern "C" */
 #endif
