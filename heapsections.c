@@ -66,10 +66,20 @@ static void report_heap_section(void* context, ptr_t blockStart, hdr* hhdr)
 	{
 		ptr_t blockEnd = blockStart + hhdr->hb_sz;
 
-#if USE_MUNMAP
-		// Only report free block if it's mapped.
+#ifdef USE_MUNMAP
+		// Only report the mapped parts of a free block.
 		if ((hhdr->hb_flags & WAS_UNMAPPED) != 0)
-			return;
+		{
+			ptr_t unmappedStart, unmappedEnd;
+			if (GC_get_unmapped_range(blockStart, hhdr->hb_sz, &unmappedStart, &unmappedEnd))
+			{
+				if (blockStart < unmappedStart)
+					ctx->callback(ctx->user_data, blockStart, unmappedStart, GC_HEAP_SECTION_TYPE_FREE);
+				if (unmappedEnd < blockEnd)
+					ctx->callback(ctx->user_data, unmappedEnd, blockEnd, GC_HEAP_SECTION_TYPE_FREE);
+				return;
+			}
+		}
 #endif
 		ctx->callback(ctx->user_data, blockStart, blockEnd, GC_HEAP_SECTION_TYPE_FREE);
 	}
