@@ -290,6 +290,16 @@ GC_API void GC_CALL GC_set_mark_bit(const void *) GC_ATTR_NONNULL(1);
 /* on the third argument.)  GC_push_all_eager also ensures that stack   */
 /* is scanned immediately, not just scheduled for scanning.             */
 GC_API void GC_CALL GC_push_all(void * /* bottom */, void * /* top */);
+/* MSVC before VS 2022 ignores __declspec(no_sanitize_address) on a     */
+/* definition unless the first declaration has it too.  Only MSVC needs */
+/* it here; private/gc_priv.h defines the macro for everything else.    */
+#if !defined(GC_ATTR_NO_SANITIZE_ADDR) && defined(_MSC_VER) \
+    && !defined(__clang__) && defined(__SANITIZE_ADDRESS__)
+# define GC_ATTR_NO_SANITIZE_ADDR __declspec(no_sanitize_address)
+#endif
+#ifdef GC_ATTR_NO_SANITIZE_ADDR
+  GC_ATTR_NO_SANITIZE_ADDR
+#endif
 GC_API void GC_CALL GC_push_all_eager(void * /* bottom */, void * /* top */);
 GC_API void GC_CALL GC_push_conditional(void * /* bottom */, void * /* top */,
                                         int /* bool all */);
