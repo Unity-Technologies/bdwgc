@@ -175,6 +175,10 @@ typedef char * ptr_t;   /* A generic pointer to which we can add        */
 #   define GC_ATTR_NO_SANITIZE_ADDR /* empty */
 # elif GC_CLANG_PREREQ(3, 8)
 #   define GC_ATTR_NO_SANITIZE_ADDR __attribute__((no_sanitize("address")))
+# elif defined(_MSC_VER)
+    /* MSVC before VS 2022 ignores this on a definition unless the      */
+    /* first declaration has it too, so annotate the prototypes as well. */
+#   define GC_ATTR_NO_SANITIZE_ADDR __declspec(no_sanitize_address)
 # else
 #   define GC_ATTR_NO_SANITIZE_ADDR __attribute__((no_sanitize_address))
 # endif
@@ -1722,6 +1726,7 @@ GC_INNER void GC_push_all_stack(ptr_t b, ptr_t t);
 #if defined(WRAP_MARK_SOME) && defined(PARALLEL_MARK)
   /* GC_mark_local does not handle memory protection faults yet.  So,   */
   /* the static data regions are scanned immediately by GC_push_roots.  */
+  GC_ATTR_NO_SANITIZE_ADDR
   GC_INNER void GC_push_conditional_eager(void *bottom, void *top,
                                           GC_bool all);
 #endif
@@ -1752,6 +1757,7 @@ GC_EXTERN void (*GC_push_typed_structures)(void);
                         /* A pointer such that we can avoid linking in  */
                         /* the typed allocation support if unused.      */
 
+GC_ATTR_NO_SANITIZE_ADDR
 GC_INNER void GC_with_callee_saves_pushed(void (*fn)(ptr_t, void *),
                                           volatile ptr_t arg);
 
