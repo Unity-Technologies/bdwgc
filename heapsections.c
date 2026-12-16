@@ -125,7 +125,7 @@ static void report_heap_block_info(void* context, ptr_t blockStart, hdr* hhdr)
 	}
 	else
 	{
-		unsigned int blocks = OBJ_SZ_TO_BLOCKS(hhdr->hb_sz);
+		GC_word blocks = OBJ_SZ_TO_BLOCKS(hhdr->hb_sz);
 		size = (GC_word)HBLKSIZE * blocks;
 		if (blocks > 1)
 			// A single object spans the whole run; report it via size, not objectSize.
