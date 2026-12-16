@@ -2067,6 +2067,25 @@ GC_API void GC_foreach_heap_section(void* user_data, GC_heap_section_proc callba
 typedef void (*GC_unmapped_range_proc)(void* user_data, GC_PTR start, GC_PTR end);
 GC_API void GC_foreach_unmapped_committed_range(void* user_data, GC_unmapped_range_proc callback);
 
+/* Per-block view of the raw heap, for fragmentation/completeness checks the caller cannot  */
+/* get from GC_foreach_heap_section alone. "kind" is bits 0-3 = the block's own hb_obj_kind  */
+/* value (object kind, e.g. PTRFREE/NORMAL/UNCOLLECTABLE), plus the flag bits below.          */
+/* "objectSize" is the block's small-object slot size, or 0 for a free block or for a         */
+/* large object spanning the whole run (use "size" instead). "markedCount" is only meaningful */
+/* when GC_HEAP_BLOCK_MARKS_VALID is set in "kind"; this is not implemented yet, so the flag   */
+/* is never set and markedCount is always 0. NOT thread safe, call with the GC lock held.    */
+typedef enum
+{
+	GC_HEAP_BLOCK_KIND_MASK = 0x0F,
+	GC_HEAP_BLOCK_FREE = 0x10,
+	GC_HEAP_BLOCK_WAS_UNMAPPED = 0x20,
+	GC_HEAP_BLOCK_LARGE_OBJECT = 0x40,
+	GC_HEAP_BLOCK_MARKS_VALID = 0x80
+} GC_heap_block_flags;
+typedef void (*GC_heap_block_proc)(void* user_data, GC_PTR start, GC_word size,
+	GC_word objectSize, unsigned char kind, unsigned int markedCount);
+GC_API void GC_foreach_heap_block(void* user_data, GC_heap_block_proc callback);
+
 #ifdef __cplusplus
   } /* extern "C" */
 #endif

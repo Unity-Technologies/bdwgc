@@ -6,7 +6,7 @@
 // headers GC maintains 2-level cache structure which uses address as a hash key.
 typedef void (*GC_heap_block_visitor)(void* context, ptr_t blockStart, hdr* hhdr);
 
-static void GC_foreach_heap_block(void* context, GC_heap_block_visitor visitor)
+static void GC_foreach_raw_heap_block(void* context, GC_heap_block_visitor visitor)
 {
 	GC_ASSERT(I_HOLD_LOCK());
 
@@ -101,7 +101,52 @@ void GC_foreach_heap_section(void* user_data, GC_heap_section_proc callback)
 		return;
 
 	heap_section_context ctx = { user_data, callback };
-	GC_foreach_heap_block(&ctx, report_heap_section);
+	GC_foreach_raw_heap_block(&ctx, report_heap_section);
+}
+
+typedef struct
+{
+	void* user_data;
+	GC_heap_block_proc callback;
+} heap_block_info_context;
+
+static void report_heap_block_info(void* context, ptr_t blockStart, hdr* hhdr)
+{
+	heap_block_info_context* ctx = (heap_block_info_context*)context;
+	unsigned char kind = (unsigned char)(hhdr->hb_obj_kind & GC_HEAP_BLOCK_KIND_MASK);
+	GC_word size, objectSize = 0;
+
+	if (HBLK_IS_FREE(hhdr))
+	{
+		size = hhdr->hb_sz;
+		kind |= GC_HEAP_BLOCK_FREE;
+		if ((hhdr->hb_flags & WAS_UNMAPPED) != 0)
+			kind |= GC_HEAP_BLOCK_WAS_UNMAPPED;
+	}
+	else
+	{
+		unsigned int blocks = OBJ_SZ_TO_BLOCKS(hhdr->hb_sz);
+		size = (GC_word)HBLKSIZE * blocks;
+		if (blocks > 1)
+			// A single object spans the whole run; report it via size, not objectSize.
+			kind |= GC_HEAP_BLOCK_LARGE_OBJECT;
+		else
+			objectSize = hhdr->hb_sz;
+	}
+
+	// Mark-bit validity across the capture's GC-then-stop-the-world sequence is unverified
+	// (see InternalDocs~/ManagedHeap-V21-DeferredFormatBundle-Design.md in com.unity.memoryprofiler),
+	// so GC_HEAP_BLOCK_MARKS_VALID is deliberately never set here.
+	ctx->callback(ctx->user_data, blockStart, size, objectSize, kind, 0);
+}
+
+void GC_foreach_heap_block(void* user_data, GC_heap_block_proc callback)
+{
+	if (callback == NULL)
+		return;
+
+	heap_block_info_context ctx = { user_data, callback };
+	GC_foreach_raw_heap_block(&ctx, report_heap_block_info);
 }
 
 #if defined(USE_MUNMAP) && defined(GC_UNMAP_KEEPS_COMMIT)
