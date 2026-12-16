@@ -432,6 +432,7 @@ GC_INNER mse * GC_signal_mark_stack_overflow(mse *msp);
 /* mark stack entry bottom (incl.).  Stop after performing      */
 /* about one page worth of work.  Return the new mark stack     */
 /* top entry.                                                   */
+GC_ATTR_NO_SANITIZE_ADDR
 GC_INNER mse * GC_mark_from(mse * top, mse * bottom, mse *limit);
 
 #define MARK_FROM_MARK_STACK() \
