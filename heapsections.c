@@ -187,7 +187,7 @@ void GC_foreach_unmapped_committed_range(void* user_data, GC_unmapped_range_proc
 
 #if defined(USE_MUNMAP) && defined(GC_UNMAP_KEEPS_COMMIT)
 	unmapped_range_context ctx = { user_data, callback, NULL, NULL };
-	GC_foreach_heap_block(&ctx, collect_unmapped_range);
+	GC_foreach_raw_heap_block(&ctx, collect_unmapped_range);
 
 	if (ctx.pendingStart != NULL)
 		callback(user_data, ctx.pendingStart, ctx.pendingEnd);
