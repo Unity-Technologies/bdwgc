@@ -492,9 +492,27 @@ GC_API size_t GC_CALL GC_get_unmapped_bytes(void)
     return (size_t)GC_unmapped_bytes;
 }
 
+GC_API size_t GC_CALL GC_get_unmapped_bytes_still_committed(void)
+{
+#   ifdef GC_UNMAP_KEEPS_COMMIT
+        return (size_t)GC_unmapped_bytes;
+#   else
+        return 0;
+#   endif
+}
+
 GC_API size_t GC_CALL GC_get_bytes_since_gc(void)
 {
     return (size_t)GC_bytes_allocd;
+}
+
+/* Total bytes obtained from the OS for GC bookkeeping data (black      */
+/* lists, mark stack, header tables) via GC_scratch_alloc, outside the  */
+/* heap sections GC_get_heap_size() covers. Unsynchronized, as the      */
+/* other getters above.                                                 */
+GC_API size_t GC_CALL GC_get_scratch_bytes(void)
+{
+    return (size_t)GC_scratch_bytes_allocated;
 }
 
 GC_API size_t GC_CALL GC_get_total_bytes(void)

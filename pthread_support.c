@@ -818,6 +818,42 @@ STATIC void GC_remove_all_threads_but_me(void)
 }
 #endif /* CAN_HANDLE_FORK */
 
+void GC_foreach_thread(void* user_data, GC_thread_proc callback)
+{
+    int i;
+    GC_thread p;
+    pthread_t self = pthread_self();
+
+    if (callback == NULL)
+      return;
+
+    GC_ASSERT(I_HOLD_LOCK());
+    for (i = 0; i < THREAD_TABLE_SZ; i++) {
+      for (p = GC_threads[i]; p != 0; p = p -> next) {
+        unsigned int flags = 0;
+        ptr_t lo, hi;
+
+        if (p -> flags & FINISHED) flags |= GC_THREAD_FINISHED;
+        if (p -> flags & MAIN_THREAD) {
+          flags |= GC_THREAD_MAIN;
+          hi = GC_stackbottom;
+        } else {
+          hi = p -> stack_end;
+        }
+        if (THREAD_EQUAL(p -> id, self)) {
+          lo = GC_approx_sp();
+        } else if (p -> flags & FINISHED) {
+          lo = NULL;
+          hi = NULL;
+        } else {
+          lo = (ptr_t)AO_load((volatile AO_t *)&p->stop_info.stack_ptr);
+        }
+        callback(user_data, (unsigned long)(size_t)p -> id, (GC_PTR)lo,
+                  (GC_PTR)hi, flags);
+      }
+    }
+}
+
 #ifdef USE_PROC_FOR_LIBRARIES
   GC_INNER GC_bool GC_segment_is_thread_stack(ptr_t lo, ptr_t hi)
   {

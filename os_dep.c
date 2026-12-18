@@ -2525,6 +2525,19 @@ STATIC ptr_t GC_unmap_end(ptr_t start, size_t bytes)
     return (ptr_t)((word)(start + bytes) & ~(GC_page_size - 1));
 }
 
+/* The page-aligned part of the block that GC_unmap actually unmapped. */
+GC_INNER GC_bool GC_get_unmapped_range(ptr_t start, size_t bytes,
+                                       ptr_t *range_start, ptr_t *range_end)
+{
+    ptr_t s = GC_unmap_start(start, bytes);
+    ptr_t e = GC_unmap_end(start, bytes);
+
+    if (0 == s || (word)e <= (word)s) return FALSE;
+    *range_start = s;
+    *range_end = e;
+    return TRUE;
+}
+
 /* Under Win32/WinCE we commit (map) and decommit (unmap)       */
 /* memory using VirtualAlloc and VirtualFree.  These functions  */
 /* work on individual allocations of virtual memory, made       */

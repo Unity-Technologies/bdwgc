@@ -1530,6 +1530,12 @@ GC_EXTERN unsigned GC_n_kinds;
 GC_EXTERN word GC_n_heap_sects; /* Number of separately added heap      */
                                 /* sections.                            */
 
+GC_EXTERN word GC_scratch_bytes_allocated; /* Total bytes obtained from */
+                                /* the OS for GC_scratch_alloc (black    */
+                                /* lists, mark stack, header tables):    */
+                                /* GC bookkeeping memory outside the     */
+                                /* heap sections above.                  */
+
 #ifdef USE_PROC_FOR_LIBRARIES
   GC_EXTERN word GC_n_memory;   /* Number of GET_MEM allocated memory   */
                                 /* sections.                            */
@@ -2150,6 +2156,13 @@ GC_EXTERN GC_bool GC_print_back_height;
   GC_INNER void GC_remap(ptr_t start, size_t bytes);
   GC_INNER void GC_unmap_gap(ptr_t start1, size_t bytes1, ptr_t start2,
                              size_t bytes2);
+  /* Defined when GC_unmap leaves the range committed (madvise path). */
+# if defined(LINUX) && !defined(CYGWIN32) && !defined(USE_WINALLOC) \
+     && !defined(SN_TARGET_PS3)
+#   define GC_UNMAP_KEEPS_COMMIT
+# endif
+  GC_INNER GC_bool GC_get_unmapped_range(ptr_t start, size_t bytes,
+                                         ptr_t *range_start, ptr_t *range_end);
 #endif
 
 #ifdef CAN_HANDLE_FORK

@@ -694,6 +694,18 @@ GC_API size_t GC_CALL GC_get_free_bytes(void);
 /* getter (see GC_get_heap_size comment regarding thread-safety).       */
 GC_API size_t GC_CALL GC_get_unmapped_bytes(void);
 
+/* The part of GC_get_unmapped_bytes() that the OS still counts as    */
+/* committed (not resident), i.e. unmapped via madvise. 0 where the   */
+/* unmap mechanism also uncommits the range.                          */
+GC_API size_t GC_CALL GC_get_unmapped_bytes_still_committed(void);
+
+/* Total bytes obtained from the OS for GC bookkeeping data (black list */
+/* tables, mark stack, header hash tables) rather than for the heap     */
+/* sections GC_get_heap_size() covers. A byte-less total: individual    */
+/* scratch allocations are not tracked as separate ranges. This is an   */
+/* unsynchronized getter (see GC_get_heap_size comment above).          */
+GC_API size_t GC_CALL GC_get_scratch_bytes(void);
+
 /* Return the number of bytes allocated since the last collection.      */
 /* This is an unsynchronized getter (see GC_get_heap_size comment       */
 /* regarding thread-safety).                                            */
@@ -2054,6 +2066,48 @@ typedef enum
 } GC_heap_section_type;
 typedef void (*GC_heap_section_proc)(void* user_data, GC_PTR start, GC_PTR end, GC_heap_section_type type);
 GC_API void GC_foreach_heap_section(void* user_data, GC_heap_section_proc callback);
+
+/* Reports the address ranges the collector has unmapped but the OS still counts as   */
+/* committed (see GC_get_unmapped_bytes_still_committed). Ranges are page aligned and */
+/* merged when contiguous. Reports nothing where unmapping also uncommits.           */
+/* NOT thread safe, call with the GC lock held.                                     */
+typedef void (*GC_unmapped_range_proc)(void* user_data, GC_PTR start, GC_PTR end);
+GC_API void GC_foreach_unmapped_committed_range(void* user_data, GC_unmapped_range_proc callback);
+
+/* Per-block view of the raw heap, for fragmentation/completeness checks the caller cannot  */
+/* get from GC_foreach_heap_section alone. "kind" is bits 0-3 = the block's own hb_obj_kind  */
+/* value (object kind, e.g. PTRFREE/NORMAL/UNCOLLECTABLE), plus the flag bits below.          */
+/* "objectSize" is the block's small-object slot size, or 0 for a free block or for a         */
+/* large object spanning the whole run (use "size" instead). "markedCount" is only meaningful */
+/* when GC_HEAP_BLOCK_MARKS_VALID is set in "kind"; this is not implemented yet, so the flag   */
+/* is never set and markedCount is always 0. NOT thread safe, call with the GC lock held.    */
+typedef enum
+{
+	GC_HEAP_BLOCK_KIND_MASK = 0x0F,
+	GC_HEAP_BLOCK_FREE = 0x10,
+	GC_HEAP_BLOCK_WAS_UNMAPPED = 0x20,
+	GC_HEAP_BLOCK_LARGE_OBJECT = 0x40,
+	GC_HEAP_BLOCK_MARKS_VALID = 0x80
+} GC_heap_block_flags;
+typedef void (*GC_heap_block_proc)(void* user_data, GC_PTR start, GC_word size,
+	GC_word objectSize, unsigned char kind, unsigned int markedCount);
+GC_API void GC_foreach_heap_block(void* user_data, GC_heap_block_proc callback);
+
+/* Reports every registered static root range (GC_static_roots), such as data     */
+/* segments added via GC_add_roots or dynamic library registration. Does not      */
+/* cover thread stacks (see GC_foreach_thread) or runtime-registered roots added   */
+/* outside GC_add_roots. NOT thread safe, call with the GC lock held.             */
+typedef void (*GC_root_range_proc)(void* user_data, GC_PTR start, GC_PTR end, int is_tmp);
+GC_API void GC_foreach_root_range(void* user_data, GC_root_range_proc callback);
+
+/* Reports every GC-registered thread. stackStart/stackEnd are the cold/hot ends  */
+/* of the range the collector scans conservatively (both NULL if unknown, e.g.    */
+/* for the current thread before its first blocking point has set them). Flags:   */
+#define GC_THREAD_MAIN       0x1
+#define GC_THREAD_FINISHED   0x2
+typedef void (*GC_thread_proc)(void* user_data, unsigned long thread_id, GC_PTR stackStart,
+	GC_PTR stackEnd, unsigned int flags);
+GC_API void GC_foreach_thread(void* user_data, GC_thread_proc callback);
 
 #ifdef __cplusplus
   } /* extern "C" */

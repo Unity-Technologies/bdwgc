@@ -393,7 +393,11 @@ STATIC void GC_add_to_fl(struct hblk *h, hdr *hhdr)
 #ifdef USE_MUNMAP
 
 #   ifndef MUNMAP_THRESHOLD
-#     define MUNMAP_THRESHOLD 6
+#     if defined(_XBOX_ONE)
+#       define MUNMAP_THRESHOLD 2
+#     else
+#       define MUNMAP_THRESHOLD 6
+#     endif
 #   endif
 
 GC_INNER int GC_unmap_threshold = MUNMAP_THRESHOLD;
@@ -403,21 +407,10 @@ GC_INNER int GC_unmap_threshold = MUNMAP_THRESHOLD;
 GC_INNER void GC_unmap_old(void)
 {
     word sz;
-    unsigned short last_rec, threshold;
+    ptr_t unmapped_start, unmapped_end;
     int i;
 
-/* NOTE: Xbox One (DURANGO) may not need to be this aggressive, but the default
- * is likely too lax under heavy allocation pressure.  The platform does not
- * have a virtual paging system, so it does not have a large virtual address
- * space that a standard x64 platform has.
- */
-#if !defined(UNMAP_THRESHOLD)
-  #if defined(SN_TARGET_PS3) || defined(SN_TARGET_PSP2)  || defined(_XBOX_ONE)
-  #   define UNMAP_THRESHOLD 2
-  #else
-  #   define UNMAP_THRESHOLD 6
-  #endif
-#endif
+    if (GC_unmap_threshold <= 0 || GC_unmap_threshold > 0xFFFF) return;
 
     for (i = 0; i <= N_HBLK_FLS; ++i) {
       struct hblk * h;
@@ -427,13 +420,13 @@ GC_INNER void GC_unmap_old(void)
         hhdr = HDR(h);
         if (!IS_MAPPED(hhdr)) continue;
 
-        threshold = (unsigned short)(GC_gc_no - UNMAP_THRESHOLD);
-        last_rec = hhdr -> hb_last_reclaimed;
-        if ((last_rec > GC_gc_no || last_rec < threshold)
-            && threshold < GC_gc_no /* not recently wrapped */) {
-                sz = hhdr -> hb_sz;
+        /* Modular age, correct across wrap-around of the 16-bit counters. */
+        if ((unsigned short)(GC_gc_no - hhdr -> hb_last_reclaimed)
+            > (unsigned short)GC_unmap_threshold) {
+          sz = hhdr -> hb_sz;
           GC_unmap((ptr_t)h, sz);
-          hhdr -> hb_flags |= WAS_UNMAPPED;
+          if (GC_get_unmapped_range((ptr_t)h, sz, &unmapped_start, &unmapped_end))
+            hhdr -> hb_flags |= WAS_UNMAPPED;
         }
       }
     }
