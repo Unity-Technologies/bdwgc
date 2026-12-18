@@ -1530,6 +1530,12 @@ GC_EXTERN unsigned GC_n_kinds;
 GC_EXTERN word GC_n_heap_sects; /* Number of separately added heap      */
                                 /* sections.                            */
 
+GC_EXTERN word GC_scratch_bytes_allocated; /* Total bytes obtained from */
+                                /* the OS for GC_scratch_alloc (black    */
+                                /* lists, mark stack, header tables):    */
+                                /* GC bookkeeping memory outside the     */
+                                /* heap sections above.                  */
+
 #ifdef USE_PROC_FOR_LIBRARIES
   GC_EXTERN word GC_n_memory;   /* Number of GET_MEM allocated memory   */
                                 /* sections.                            */

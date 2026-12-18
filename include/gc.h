@@ -699,6 +699,13 @@ GC_API size_t GC_CALL GC_get_unmapped_bytes(void);
 /* unmap mechanism also uncommits the range.                          */
 GC_API size_t GC_CALL GC_get_unmapped_bytes_still_committed(void);
 
+/* Total bytes obtained from the OS for GC bookkeeping data (black list */
+/* tables, mark stack, header hash tables) rather than for the heap     */
+/* sections GC_get_heap_size() covers. A byte-less total: individual    */
+/* scratch allocations are not tracked as separate ranges. This is an   */
+/* unsynchronized getter (see GC_get_heap_size comment above).          */
+GC_API size_t GC_CALL GC_get_scratch_bytes(void);
+
 /* Return the number of bytes allocated since the last collection.      */
 /* This is an unsynchronized getter (see GC_get_heap_size comment       */
 /* regarding thread-safety).                                            */
