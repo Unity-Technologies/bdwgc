@@ -1768,6 +1768,49 @@ GC_INNER void GC_push_all_stacks(void)
   GC_total_stacksize = total_size;
 }
 
+void GC_foreach_thread(void* user_data, GC_thread_proc callback)
+{
+  DWORD self = GetCurrentThreadId();
+
+  if (callback == NULL)
+    return;
+
+  GC_ASSERT(I_HOLD_LOCK());
+# ifndef GC_NO_THREADS_DISCOVERY
+    if (GC_win32_dll_threads) {
+      int i;
+      LONG my_max = GC_get_max_thread_index();
+
+      for (i = 0; i <= my_max; i++) {
+        GC_thread t = (GC_thread)(dll_thread_table + i);
+        unsigned int flags = 0;
+
+        if (!t -> tm.in_use) continue;
+        if (t -> id == GC_main_thread) flags |= GC_THREAD_MAIN;
+        callback(user_data, (unsigned long)t -> id, (GC_PTR)t -> last_stack_min,
+                  (GC_PTR)t -> stack_base, flags);
+      }
+      return;
+    }
+# endif
+  {
+    int i;
+    for (i = 0; i < THREAD_TABLE_SZ; i++) {
+      GC_thread t;
+      for (t = GC_threads[i]; t != 0; t = t -> tm.next) {
+        unsigned int flags = 0;
+        ptr_t lo;
+
+        if (KNOWN_FINISHED(t)) flags |= GC_THREAD_FINISHED;
+        if (t -> id == GC_main_thread) flags |= GC_THREAD_MAIN;
+        lo = t -> id == self ? GC_approx_sp() : t -> last_stack_min;
+        callback(user_data, (unsigned long)t -> id, (GC_PTR)lo,
+                  (GC_PTR)t -> stack_base, flags);
+      }
+    }
+  }
+}
+
 #ifdef PARALLEL_MARK
 
 # ifndef MAX_MARKERS

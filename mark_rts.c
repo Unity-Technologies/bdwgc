@@ -53,6 +53,21 @@ static int n_root_sets = 0;
   }
 #endif /* !NO_DEBUGGING || GC_ASSERTIONS */
 
+void GC_foreach_root_range(void* user_data, GC_root_range_proc callback)
+{
+    int i;
+
+    if (callback == NULL)
+      return;
+
+    GC_ASSERT(I_HOLD_LOCK());
+    for (i = 0; i < n_root_sets; i++) {
+        callback(user_data, (GC_PTR)GC_static_roots[i].r_start,
+                  (GC_PTR)GC_static_roots[i].r_end,
+                  (int)GC_static_roots[i].r_tmp);
+    }
+}
+
 #if !defined(NO_DEBUGGING)
   /* For debugging:     */
   void GC_print_static_roots(void)

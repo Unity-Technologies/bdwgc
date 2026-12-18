@@ -2086,6 +2086,22 @@ typedef void (*GC_heap_block_proc)(void* user_data, GC_PTR start, GC_word size,
 	GC_word objectSize, unsigned char kind, unsigned int markedCount);
 GC_API void GC_foreach_heap_block(void* user_data, GC_heap_block_proc callback);
 
+/* Reports every registered static root range (GC_static_roots), such as data     */
+/* segments added via GC_add_roots or dynamic library registration. Does not      */
+/* cover thread stacks (see GC_foreach_thread) or runtime-registered roots added   */
+/* outside GC_add_roots. NOT thread safe, call with the GC lock held.             */
+typedef void (*GC_root_range_proc)(void* user_data, GC_PTR start, GC_PTR end, int is_tmp);
+GC_API void GC_foreach_root_range(void* user_data, GC_root_range_proc callback);
+
+/* Reports every GC-registered thread. stackStart/stackEnd are the cold/hot ends  */
+/* of the range the collector scans conservatively (both NULL if unknown, e.g.    */
+/* for the current thread before its first blocking point has set them). Flags:   */
+#define GC_THREAD_MAIN       0x1
+#define GC_THREAD_FINISHED   0x2
+typedef void (*GC_thread_proc)(void* user_data, unsigned long thread_id, GC_PTR stackStart,
+	GC_PTR stackEnd, unsigned int flags);
+GC_API void GC_foreach_thread(void* user_data, GC_thread_proc callback);
+
 #ifdef __cplusplus
   } /* extern "C" */
 #endif
